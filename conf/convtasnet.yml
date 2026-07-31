@@ -1,0 +1,90 @@
+# Configuration for the Conv-TasNet recipe.
+#
+# This file is the single source of truth: the code reads these keys without
+# fallback defaults, so a missing key fails loudly at startup. Leaf key names are
+# unique across sections so each one can also be overridden on the command line.
+
+# Dataset locations and the audio contract every clip must satisfy.
+data:
+  manifest_path: data/manifest.csv
+  clips_dir: data/clips
+  sample_rate: 16000
+  chunk_seconds: 4.0
+  resample: false
+  # Mean-square energy below which a stem counts as silent.
+  silence_threshold: 0.000001
+
+# Architecture. `name` selects the class; every other key here is passed
+# straight to its constructor, so any Conv-TasNet argument can be added
+# (n_blocks, n_filters, kernel_size, bn_chan, hid_chan, mask_act, ...).
+# `n_src` and `sample_rate` are not listed: they follow from the source order
+# and the dataset.
+model:
+  name: ConvTasNet
+  # Separation network.
+  n_blocks: 8
+  n_repeats: 3
+  bn_chan: 128
+  hid_chan: 512
+  skip_chan: 128
+  mask_act: sigmoid
+  causal: false
+  # Learned filterbank.
+  n_filters: 512
+  kernel_size: 16
+  stride: 8
+
+  # Optional transfer learning from an Asteroid checkpoint. Because most
+  # published Conv-TasNet checkpoints have two outputs, only tensors with
+  # matching names and shapes are transferred into this four-output model.
+  pretrained: false
+  pretrained_name: "mpariente/ConvTasNet_WHAM!_sepclean"
+
+# Optimization and Lightning settings.
+training:
+  batch_size: 4
+  num_workers: 4
+  epochs: 20
+  optimizer: Adam
+  learning_rate: 0.0001
+  weight_decay: 0.0
+  gradient_clip_val: 5.0
+  # Epochs of stalled val_loss before halving the learning rate / stopping.
+  # Set either to 0 to disable it.
+  reduce_lr_patience: 5
+  early_stop_patience: 10
+  accelerator: auto
+  devices: 1
+  precision: "32-true"
+  log_every_n_steps: 10
+
+# Fixed-order loss: reconstruct present sources, suppress absent ones.
+# fixed_order_l1 matches Demucs-style waveform training; fixed_order_sisdr
+# optimizes the same scale-invariant measure that evaluation reports.
+loss:
+  objective: fixed_order_l1
+  silence_weight: 1.0
+
+# Test-set evaluation. Whole clips are scored one at a time, so there is no
+# eval batch size. Predictions go to exp/<run_id>/predictions/.
+evaluation:
+  eval_num_workers: 2
+  save_predictions: true
+  max_prediction_examples: 8
+
+# Manifest split assignment and the debug subset.
+preprocessing:
+  train_fraction: 0.8
+  val_fraction: 0.1
+  test_fraction: 0.1
+  debug_size: 12
+  split_seed: 42
+
+# Roots for per-run artifacts: exp/<run_id>/ and logs/<run_id>/.
+paths:
+  exp_dir: exp
+  logs_dir: logs
+
+# Run bookkeeping. Training records the rest (name, timestamp, git commit).
+run:
+  seed: 42

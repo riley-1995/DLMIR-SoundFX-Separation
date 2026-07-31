@@ -1,0 +1,13 @@
+asteroid
+lightning
+# torchmetrics 0.11.4 (asteroid's pin) still imports pkg_resources.
+setuptools<81
+pandas
+pytest
+pytorch_lightning
+PyYAML
+tensorboard
+torch
+torchaudio
+torchcodec
+torchmetrics<=0.11.4
